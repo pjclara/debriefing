@@ -55,7 +55,7 @@ class EstatisticasController extends Controller
             CASE
                 WHEN consumivel_tipos.categoria = 'robotico_vidas' AND stock_movimentos.vidas_inicial > 0
                     THEN consumos.quantidade * (consumivel_tipos.preco_unitario / stock_movimentos.vidas_inicial)
-                WHEN consumivel_tipos.categoria != 'robotico_vidas'
+                WHEN consumivel_tipos.categoria NOT IN ('robotico_vidas', 'robotico_reutilizavel')
                     THEN consumos.quantidade * consumivel_tipos.preco_unitario
                 ELSE 0
             END

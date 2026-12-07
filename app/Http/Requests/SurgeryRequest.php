@@ -17,6 +17,9 @@ class SurgeryRequest extends FormRequest
             'processo'               => ['required', 'string', 'max:255'],
             'procedimento'           => ['required', 'string', 'max:255'],
             'destino'                => ['required', 'in:UCPA,Enfermaria,SMI,Outro'],
+            // O resultado é editado no briefing, não neste formulário
+            'resultado'              => ['sometimes', 'in:robotica,conversao_laparoscopia,conversao_laparotomia,cancelada'],
+            'motivo_resultado'       => ['sometimes', 'nullable', 'string', 'max:1000'],
 
             'prep_inicio'            => ['nullable', 'date_format:Y-m-d H:i:s,Y-m-d H:i'],
             'prep_fim'               => ['nullable', 'date_format:Y-m-d H:i:s,Y-m-d H:i'],
@@ -145,6 +148,10 @@ class SurgeryRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'resultado.required'               => 'Indique como terminou a cirurgia.',
+            'resultado.in'                     => 'O resultado da cirurgia é inválido.',
+            'motivo_resultado.required_unless' => 'Indique o motivo da conversão ou do cancelamento.',
+
             // Identificação
             'processo.required'                => 'O número de processo é obrigatório.',
             'processo.max'                     => 'O número de processo não pode exceder 255 caracteres.',

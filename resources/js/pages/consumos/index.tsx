@@ -9,7 +9,7 @@ import type { BreadcrumbItem } from '@/types';
 interface ConsumivelTipo {
     id: number;
     nome: string;
-    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra';
+    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra' | 'robotico_reutilizavel';
 }
 
 interface StockMovimento {
@@ -30,12 +30,12 @@ interface StockItem {
     stock_movimento_id: number | null;
     consumivel_tipo_id: number;
     consumivel_nome: string;
-    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra';
+    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra' | 'robotico_reutilizavel';
     referencia?: string | null;
     codigo?: string | null;
     quantidade_disponivel: number;
     quantidade_inicial: number;
-    tipo: 'vidas' | 'unidade';
+    tipo: 'vidas' | 'unidade' | 'reutilizavel';
 }
 
 interface Consumo {
@@ -73,6 +73,7 @@ function movLabel(m: StockMovimento): string {
 }
 
 function movQtd(m: StockMovimento): string | null {
+    if (m.consumivel_tipo?.categoria === 'robotico_reutilizavel') return 'Reutilizável';
     if (m.consumivel_tipo?.categoria === 'robotico_vidas') {
         return m.vidas_atual != null ? `Vidas: ${m.vidas_atual}/${m.vidas_inicial}` : null;
     }
@@ -96,6 +97,7 @@ interface SelectedItem {
 }
 
 function itemQtdLabel(item: StockItem): string {
+    if (item.tipo === 'reutilizavel') return 'Reutilizável (sem vidas)';
     return item.tipo === 'vidas'
         ? `${item.quantidade_disponivel}/${item.quantidade_inicial} vidas`
         : `${item.quantidade_disponivel} un.`;
@@ -121,7 +123,7 @@ function StockModal({
         lc(item.codigo ?? '').includes(lc(search))
     );
 
-    const vidasItems   = filtered.filter((i) => i.tipo === 'vidas');
+    const vidasItems   = filtered.filter((i) => i.tipo === 'vidas' || i.tipo === 'reutilizavel');
     const unidadeItems = filtered.filter((i) => i.tipo === 'unidade');
 
     function toggle(item: StockItem) {
@@ -132,7 +134,7 @@ function StockModal({
                 return next;
             }
             const entry: SelectedItem = { stock_key: item.stock_key, quantidade: 1, observacoes: '' };
-            if (item.tipo === 'vidas' && item.stock_movimento_id != null) {
+            if (item.tipo !== 'unidade' && item.stock_movimento_id != null) {
                 entry.stock_movimento_id = item.stock_movimento_id;
             } else {
                 entry.consumivel_tipo_id = item.consumivel_tipo_id;
@@ -192,7 +194,7 @@ function StockModal({
                             {item.consumivel_nome}
                         </p>
                         <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                            {item.tipo === 'vidas' && item.codigo && (
+                            {item.tipo !== 'unidade' && item.codigo && (
                                 <span className="mr-1.5 font-mono">{item.codigo}</span>
                             )}
                             {item.referencia && <span className="mr-1.5">Ref: {item.referencia}</span>}
@@ -341,11 +343,11 @@ export default function ConsumosIndex({ surgery, consumos, stockItems, flash }: 
     // Instrumentos com vidas já consumidos nesta cirurgia não voltam a aparecer
     const vidasConsumidas = new Set(
         consumos
-            .filter((c) => c.stock_movimento?.consumivel_tipo?.categoria === 'robotico_vidas')
+            .filter((c) => ['robotico_vidas', 'robotico_reutilizavel'].includes(c.stock_movimento?.consumivel_tipo?.categoria ?? ''))
             .map((c) => c.stock_movimento_id)
     );
     const stockDisponivel = stockItems.filter((item) => {
-        if (item.tipo === 'vidas' && item.stock_movimento_id != null) {
+        if (item.tipo !== 'unidade' && item.stock_movimento_id != null) {
             return !vidasConsumidas.has(item.stock_movimento_id);
         }
         return true;

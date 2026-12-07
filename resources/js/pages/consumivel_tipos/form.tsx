@@ -24,6 +24,7 @@ export default function ConsumivelTipoForm({ tipo, categorias }: Props) {
         nome: tipo?.nome ?? '',
         categoria: tipo?.categoria ?? 'robotico_vidas',
         preco_unitario: tipo?.preco_unitario?.toString() ?? '',
+        ativo: tipo?.ativo ?? true,
     });
 
     const isVidas = data.categoria === 'robotico_vidas';
@@ -97,6 +98,21 @@ export default function ConsumivelTipoForm({ tipo, categorias }: Props) {
                                 className={inputCls}
                                 placeholder="Ex: 2474.17"
                             />
+                        </FormRow>
+
+                        <FormRow
+                            label="Estado"
+                            error={errors.ativo}
+                            hint="Só os tipos ativos ficam disponíveis para uso (entradas de stock, consumos e cirurgias)"
+                        >
+                            <label className="flex items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={data.ativo}
+                                    onChange={(e) => setData('ativo', e.target.checked)}
+                                />
+                                Ativo
+                            </label>
                         </FormRow>
                     </SectionCard>
 

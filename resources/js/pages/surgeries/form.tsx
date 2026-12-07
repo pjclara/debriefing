@@ -54,6 +54,8 @@ interface Surgery {
     processo?: string;
     procedimento?: string;
     destino?: string;
+    resultado?: string;
+    motivo_resultado?: string;
     prep_inicio?: string;
     prep_fim?: string;
     docking?: number | string;
@@ -724,7 +726,7 @@ export default function SurgeryForm({
             : [],
     });
 
-    const { lastSavedAt, clearDraft } = useDraftForm(
+    const { lastSavedAt, clearDraft, flushDraft } = useDraftForm(
         `surgery:${surgery?.id ?? `new:${briefing.id}`}`,
         data,
         setData,
@@ -848,6 +850,8 @@ export default function SurgeryForm({
     }
 
     function nextStep() {
+        // Guarda o rascunho de imediato, mesmo que o passo tenha erros de validação
+        flushDraft();
         const stepId = steps[currentStep].id as StepName;
         const error = validateStep(stepId);
         if (error) {
@@ -897,6 +901,20 @@ export default function SurgeryForm({
         }
 
         setData(key, value as any);
+
+        // Nova cirurgia: pré-preenche os passos 4 e 5 com os valores mais frequentes do procedimento
+        if (key === 'procedimento' && !isEdit && value) {
+            fetch(`/surgeries/defaults?procedimento=${encodeURIComponent(value)}`, {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((defaults: Partial<Surgery> | null) => {
+                    if (!defaults || Object.keys(defaults).length === 0) return;
+                    setData((prev) => ({ ...prev, ...defaults }));
+                })
+                .catch(() => {});
+        }
     }
 
     function toggleFlag(flag: keyof Surgery) {

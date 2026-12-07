@@ -38,6 +38,10 @@ Route::middleware(['auth', 'visitante.restrict'])->group(function () {
     Route::get('briefings/{briefing}/print', [BriefingController::class, 'print'])
         ->name('briefings.print');
 
+    // ── Valores mais frequentes por procedimento (passos 4 e 5 do formulário) ─
+    Route::get('surgeries/defaults', [SurgeryController::class, 'defaults'])
+        ->name('surgeries.defaults');
+
     // ── Cirurgias aninhadas (sem destroy) ───────────────────────────────────
     Route::resource('briefings.surgeries', SurgeryController::class)
         ->shallow()
@@ -65,7 +69,9 @@ Route::middleware(['auth', 'visitante.restrict'])->group(function () {
         ->name('surgeries.consumos.destroy');
 
     // ── Tempos operatórios (inline edit no show) ─────────────────────────────
-    Route::patch('surgeries/{surgery}/tempos', [SurgeryController::class, 'updateTempos'])
+    Route::patch('surgeries/{surgery}/resultado', [SurgeryController::class, 'updateResultado'])
+        ->name('surgeries.resultado.update');
+    Route::patch('surgeries/{surgery}/tempos',[SurgeryController::class, 'updateTempos'])
         ->name('surgeries.tempos.update');
 
     // ── Debriefing ──────────────────────────────────────────────────────────

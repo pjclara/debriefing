@@ -13,6 +13,8 @@ class ConsumivelTipo extends Model
     public const CAT_ROBOTICO_VIDAS       = 'robotico_vidas';
     public const CAT_ROBOTICO_DESCARTAVEL = 'robotico_descartavel';
     public const CAT_EXTRA                = 'extra';
+    // Instrumentos reutilizáveis sem vidas (ex.: lentes): identificados, mas não gastam vidas
+    public const CAT_ROBOTICO_REUTILIZAVEL = 'robotico_reutilizavel';
 
     protected $fillable = [
         'nome',

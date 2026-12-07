@@ -10,6 +10,7 @@ use App\Models\StockMovimento;
 use App\Models\Surgery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,7 @@ class ConsumoController extends Controller
         CASE
             WHEN consumivel_tipos.categoria = 'robotico_vidas' AND stock_movimentos.vidas_inicial > 0
                 THEN consumos.quantidade * (consumivel_tipos.preco_unitario / stock_movimentos.vidas_inicial)
-            WHEN consumivel_tipos.categoria != 'robotico_vidas'
+            WHEN consumivel_tipos.categoria NOT IN ('robotico_vidas', 'robotico_reutilizavel')
                 THEN consumos.quantidade * consumivel_tipos.preco_unitario
             ELSE 0
         END
@@ -36,7 +37,9 @@ class ConsumoController extends Controller
     {
         $surgery->load(['briefing', 'consumos.stockMovimento.consumivelTipo']);
 
-        $stockItems = Stock::orderBy('consumivel_nome')
+        // Só instrumentos/consumíveis ativos ficam disponíveis para uso
+        $stockItems = Stock::whereIn('consumivel_tipo_id', ConsumivelTipo::where('ativo', true)->select('id'))
+            ->orderBy('consumivel_nome')
             ->orderBy('codigo')
             ->get();
 
@@ -229,6 +232,8 @@ class ConsumoController extends Controller
         $validated  = $request->validated();
         $quantidade = (int) ($validated['quantidade'] ?? 1);
 
+        $this->garantirAtivos([$validated]);
+
         DB::transaction(function () use ($validated, $quantidade, $surgery) {
             if (!empty($validated['stock_movimento_id'])) {
                 // Vidas: decremento directo com lock
@@ -236,9 +241,11 @@ class ConsumoController extends Controller
                     ->lockForUpdate()
                     ->findOrFail($validated['stock_movimento_id']);
 
-                if ($movimento->consumivelTipo?->categoria === ConsumivelTipo::CAT_ROBOTICO_VIDAS) {
+                $categoria = $movimento->consumivelTipo?->categoria;
+                if ($categoria === ConsumivelTipo::CAT_ROBOTICO_VIDAS) {
                     $movimento->decrement('vidas_atual', $quantidade);
-                } else {
+                } elseif ($categoria !== ConsumivelTipo::CAT_ROBOTICO_REUTILIZAVEL) {
+                    // Reutilizáveis sem vidas: regista-se o uso, sem gastar nada
                     $movimento->decrement('unidades_atual', $quantidade);
                 }
 
@@ -271,7 +278,7 @@ class ConsumoController extends Controller
 
         if ($diff !== 0) {
             $movimento = $consumo->stockMovimento()->with('consumivelTipo')->first();
-            if ($movimento) {
+            if ($movimento && $movimento->consumivelTipo?->categoria !== ConsumivelTipo::CAT_ROBOTICO_REUTILIZAVEL) {
                 if ($movimento->consumivelTipo?->categoria === ConsumivelTipo::CAT_ROBOTICO_VIDAS) {
                     DB::table('stock_movimentos')
                         ->where('id', $movimento->id)
@@ -294,7 +301,7 @@ class ConsumoController extends Controller
     {
         // Restaurar stock
         $movimento = $consumo->stockMovimento()->with('consumivelTipo')->first();
-        if ($movimento) {
+        if ($movimento && $movimento->consumivelTipo?->categoria !== ConsumivelTipo::CAT_ROBOTICO_REUTILIZAVEL) {
             if ($movimento->consumivelTipo?->categoria === ConsumivelTipo::CAT_ROBOTICO_VIDAS) {
                 DB::table('stock_movimentos')
                     ->where('id', $movimento->id)
@@ -323,14 +330,19 @@ class ConsumoController extends Controller
             'items.*.observacoes'        => ['nullable', 'string', 'max:255'],
         ]);
 
+        $this->garantirAtivos($request->input('items'));
+
         DB::transaction(function () use ($request, $surgery) {
             foreach ($request->input('items') as $item) {
                 $quantidade = (int) $item['quantidade'];
 
                 if (!empty($item['stock_movimento_id'])) {
                     // Vidas: decremento directo com lock
-                    $movimento = StockMovimento::lockForUpdate()->findOrFail($item['stock_movimento_id']);
-                    $movimento->decrement('vidas_atual', $quantidade);
+                    $movimento = StockMovimento::with('consumivelTipo')->lockForUpdate()->findOrFail($item['stock_movimento_id']);
+                    // Reutilizáveis sem vidas (ex.: lentes) não gastam vidas
+                    if ($movimento->consumivelTipo?->categoria !== ConsumivelTipo::CAT_ROBOTICO_REUTILIZAVEL) {
+                        $movimento->decrement('vidas_atual', $quantidade);
+                    }
 
                     $surgery->consumos()->create([
                         'stock_movimento_id' => $movimento->id,
@@ -353,6 +365,32 @@ class ConsumoController extends Controller
         $n = count($request->input('items'));
         return redirect()->back()
             ->with('success', $n . ' consumo' . ($n !== 1 ? 's' : '') . ' adicionado' . ($n !== 1 ? 's' : '') . '.');
+    }
+
+    /**
+     * Garante que nenhum dos itens usa um tipo inativo (só ativos estão
+     * disponíveis para uso).
+     */
+    private function garantirAtivos(array $items): void
+    {
+        $tipoIds = collect($items)->map(function ($item) {
+            if (!empty($item['stock_movimento_id'])) {
+                return StockMovimento::whereKey($item['stock_movimento_id'])->value('consumivel_tipo_id');
+            }
+            return $item['consumivel_tipo_id'] ?? null;
+        })->filter()->unique();
+
+        $movimentoIds = collect($items)->pluck('stock_movimento_id')->filter();
+        $movimentoInativo = $movimentoIds->isNotEmpty()
+            && StockMovimento::whereIn('id', $movimentoIds)->where('ativo', false)->exists();
+
+        if ($movimentoInativo
+            || ($tipoIds->isNotEmpty() && ConsumivelTipo::whereIn('id', $tipoIds)->where('ativo', false)->exists())
+        ) {
+            throw ValidationException::withMessages([
+                'consumivel_tipo_id' => 'Não é possível usar um instrumento inativo.',
+            ]);
+        }
     }
 
     /**

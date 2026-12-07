@@ -14,6 +14,7 @@ class StockMovimento extends Model
         'tipo_mov',
         'referencia',
         'codigo',
+        'ativo',
         'vidas_inicial',
         'vidas_atual',
         'unidades_inicial',
@@ -28,6 +29,7 @@ class StockMovimento extends Model
     ];
 
     protected $casts = [
+        'ativo'         => 'boolean',
         'data_entrada'  => 'date',
         'data_saida'    => 'date',
         'vidas_inicial'    => 'integer',

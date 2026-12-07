@@ -31,8 +31,9 @@ class ConsumivelTipoController extends Controller
     {
         $validated = $request->validate([
             'nome' => ['required', 'string', 'max:255', 'unique:consumivel_tipos,nome'],
-            'categoria' => ['required', 'in:robotico_vidas,robotico_descartavel,extra'],
+            'categoria' => ['required', 'in:robotico_vidas,robotico_descartavel,extra,robotico_reutilizavel'],
             'preco_unitario' => ['nullable', 'numeric', 'min:0'],
+            'ativo' => ['sometimes', 'boolean'],
         ]);
 
         ConsumivelTipo::create($validated);
@@ -52,8 +53,9 @@ class ConsumivelTipoController extends Controller
     {
         $validated = $request->validate([
             'nome' => ['required', 'string', 'max:255', 'unique:consumivel_tipos,nome,' . $consumivel_tipo->id],
-            'categoria' => ['required', 'in:robotico_vidas,robotico_descartavel,extra'],
+            'categoria' => ['required', 'in:robotico_vidas,robotico_descartavel,extra,robotico_reutilizavel'],
             'preco_unitario' => ['nullable', 'numeric', 'min:0'],
+            'ativo' => ['sometimes', 'boolean'],
         ]);
 
         $consumivel_tipo->update($validated);
@@ -72,6 +74,7 @@ class ConsumivelTipoController extends Controller
     {
         return [
             'robotico_vidas' => 'Robótico com Vidas',
+            'robotico_reutilizavel' => 'Robótico Reutilizável (sem vidas)',
             'robotico_descartavel' => 'Robótico Descartável',
             'extra' => 'Extra',
         ];

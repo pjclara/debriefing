@@ -25,6 +25,7 @@ const categoriaColors: Record<string, string> = {
     robotico_vidas: 'bg-blue-100 text-blue-800',
     robotico_descartavel: 'bg-green-100 text-green-800',
     extra: 'bg-purple-100 text-purple-800',
+    robotico_reutilizavel: 'bg-amber-100 text-amber-800',
 };
 
 export default function ConsumivelTiposIndex({ tipos, categorias }: Props) {

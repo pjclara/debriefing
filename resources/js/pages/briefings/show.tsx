@@ -8,7 +8,7 @@ import type { Auth, BreadcrumbItem } from '@/types';
 interface ConsumivelTipo {
     id: number;
     nome: string;
-    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra';
+    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra' | 'robotico_reutilizavel';
 }
 
 interface StockMovimento {
@@ -30,12 +30,12 @@ interface StockItem {
     stock_movimento_id: number | null;
     consumivel_tipo_id: number;
     consumivel_nome: string;
-    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra';
+    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra' | 'robotico_reutilizavel';
     referencia?: string | null;
     codigo?: string | null;
     quantidade_disponivel: number;
     quantidade_inicial: number;
-    tipo: 'vidas' | 'unidade';
+    tipo: 'vidas' | 'unidade' | 'reutilizavel';
 }
 
 interface Consumo {
@@ -51,6 +51,8 @@ interface Surgery {
     processo: string;
     procedimento: string;
     destino: string;
+    resultado?: 'robotica' | 'conversao_laparoscopia' | 'conversao_laparotomia' | 'cancelada';
+    motivo_resultado?: string | null;
     antecedentes_relevantes: boolean;
     descricao_antecedentes?: string;
     comorbidades: boolean;
@@ -160,6 +162,93 @@ function diffMin(a: string | null | undefined, b: string | null | undefined): st
     const mins = Math.round((new Date(b.replace(' ', 'T')).getTime() - new Date(a.replace(' ', 'T')).getTime()) / 60000);
     if (mins < 0) return '';
     return `${mins} min`;
+}
+
+const RESULTADO_LABELS: Record<string, string> = {
+    robotica: 'Concluída por via robótica',
+    conversao_laparoscopia: 'Conversão para laparoscopia',
+    conversao_laparotomia: 'Conversão para laparotomia',
+    cancelada: 'Cancelada',
+};
+
+function SurgeryResultadoEditor({ surgery }: { surgery: Surgery }) {
+    const atual = surgery.resultado ?? 'robotica';
+    const [isEditing, setIsEditing] = useState(false);
+    const [resultado, setResultado] = useState<string>(atual);
+    const [motivo, setMotivo] = useState(surgery.motivo_resultado ?? '');
+    const [erro, setErro] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    function startEdit() {
+        setResultado(atual);
+        setMotivo(surgery.motivo_resultado ?? '');
+        setErro(null);
+        setIsEditing(true);
+    }
+
+    function handleSave() {
+        setSaving(true);
+        router.patch(
+            `/surgeries/${surgery.id}/resultado`,
+            { resultado, motivo_resultado: resultado === 'robotica' ? null : motivo },
+            {
+                preserveScroll: true,
+                onSuccess: () => setIsEditing(false),
+                onError: (errs) => setErro(errs.motivo_resultado ?? errs.resultado ?? 'Erro ao guardar.'),
+                onFinish: () => setSaving(false),
+            },
+        );
+    }
+
+    if (!isEditing) {
+        return (
+            <p className={`mt-1 flex flex-wrap items-center gap-1 text-xs ${atual === 'robotica' ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                <span>Resultado:</span>
+                <span className="font-semibold">{RESULTADO_LABELS[atual]}</span>
+                {surgery.motivo_resultado && <span>— {surgery.motivo_resultado}</span>}
+                <button type="button" onClick={startEdit} className="ml-1 text-blue-600 hover:underline">
+                    Editar
+                </button>
+            </p>
+        );
+    }
+
+    return (
+        <div className="mt-2 flex flex-col gap-2 rounded-lg bg-gray-50 p-2 dark:bg-gray-800/50">
+            <select
+                value={resultado}
+                onChange={(e) => setResultado(e.target.value)}
+                className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            >
+                {Object.entries(RESULTADO_LABELS).map(([v, l]) => (
+                    <option key={v} value={v}>{l}</option>
+                ))}
+            </select>
+            {resultado !== 'robotica' && (
+                <textarea
+                    rows={2}
+                    value={motivo}
+                    onChange={(e) => setMotivo(e.target.value)}
+                    placeholder={resultado === 'cancelada' ? 'Motivo do cancelamento' : 'Motivo da conversão'}
+                    className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                />
+            )}
+            {erro && <p className="text-xs text-red-600">{erro}</p>}
+            <div className="flex gap-2">
+                <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={saving}
+                    className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                    Guardar
+                </button>
+                <button type="button" onClick={() => setIsEditing(false)} className="text-xs text-gray-500 hover:underline">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    );
 }
 
 function SurgeryTemposPanel({ surgery }: { surgery: Surgery }) {
@@ -304,6 +393,7 @@ function SurgeryTemposPanel({ surgery }: { surgery: Surgery }) {
 // ─── Modal para associar Stock à Surgery ─────────────────────────────────────
 
 function itemQtdLabel(item: StockItem): string {
+    if (item.tipo === 'reutilizavel') return 'Reutilizável (sem vidas)';
     return item.tipo === 'vidas'
         ? `${item.quantidade_disponivel}/${item.quantidade_inicial} vidas`
         : `${item.quantidade_disponivel} un.`;
@@ -339,7 +429,7 @@ function AssociarStockModal({
             lc(item.codigo ?? '').includes(lc(search)),
     );
 
-    const vidasItems   = filtered.filter((i) => i.tipo === 'vidas');
+    const vidasItems   = filtered.filter((i) => i.tipo === 'vidas' || i.tipo === 'reutilizavel');
     const unidadeItems = filtered.filter((i) => i.tipo === 'unidade');
 
     function toggle(item: StockItem) {
@@ -350,7 +440,7 @@ function AssociarStockModal({
                 return next;
             }
             const entry: SelectedItem = { stock_key: item.stock_key, quantidade: 1, observacoes: '' };
-            if (item.tipo === 'vidas' && item.stock_movimento_id != null) {
+            if (item.tipo !== 'unidade' && item.stock_movimento_id != null) {
                 entry.stock_movimento_id = item.stock_movimento_id;
             } else {
                 entry.consumivel_tipo_id = item.consumivel_tipo_id;
@@ -409,7 +499,7 @@ function AssociarStockModal({
                             {item.consumivel_nome}
                         </p>
                         <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-gray-500 dark:text-gray-400">
-                            {item.tipo === 'vidas' && item.codigo && (
+                            {item.tipo !== 'unidade' && item.codigo && (
                                 <span className="font-mono">{item.codigo}</span>
                             )}
                             {item.referencia && <span>Ref: {item.referencia}</span>}
@@ -573,11 +663,11 @@ function SurgeryStockPanel({
     // Para material agrupado (unidade): mostrar sempre — FIFO gere as quantidades.
     const associadosVidas = new Set(
         consumos
-            .filter((c) => c.stock_movimento?.consumivel_tipo?.categoria === 'robotico_vidas')
+            .filter((c) => ['robotico_vidas', 'robotico_reutilizavel'].includes(c.stock_movimento?.consumivel_tipo?.categoria ?? ''))
             .map((c) => c.stock_movimento_id),
     );
     const disponiveis = stockItems.filter((item) => {
-        if (item.tipo === 'vidas' && item.stock_movimento_id != null) {
+        if (item.tipo !== 'unidade' && item.stock_movimento_id != null) {
             return !associadosVidas.has(item.stock_movimento_id);
         }
         return true;
@@ -644,8 +734,9 @@ function SurgeryStockPanel({
                     {consumos.map((c) => {
                         const mov = c.stock_movimento;
                         const isEditing = !!editing[c.id];
+                        const isRobotico = ['robotico_vidas', 'robotico_reutilizavel'].includes(mov?.consumivel_tipo?.categoria ?? '');
                         const stockItem =
-                            mov?.consumivel_tipo?.categoria === 'robotico_vidas'
+                            isRobotico
                                 ? stockItems.find((i) => i.stock_movimento_id === c.stock_movimento_id)
                                 : stockItems.find((i) => i.consumivel_tipo_id === mov?.consumivel_tipo?.id);
                         return (
@@ -665,14 +756,16 @@ function SurgeryStockPanel({
                                                 <span className="font-semibold text-gray-700 dark:text-gray-300">
                                                     Qtd: {c.quantidade}
                                                 </span>
-                                                {mov?.consumivel_tipo?.categoria === 'robotico_vidas'
+                                                {mov?.consumivel_tipo?.categoria === 'robotico_reutilizavel'
+                                                    ? <span>Reutilizável</span>
+                                                    : mov?.consumivel_tipo?.categoria === 'robotico_vidas'
                                                     ? stockItem != null && (
                                                           <span>Vidas: {stockItem.quantidade_disponivel}/{stockItem.quantidade_inicial}</span>
                                                       )
                                                     : stockItem != null && (
                                                           <span>Unid.: {stockItem.quantidade_disponivel}</span>
                                                       )}
-                                                {mov?.consumivel_tipo?.categoria === 'robotico_vidas' && mov?.codigo && (
+                                                {isRobotico && mov?.codigo && (
                                                     <span>Codigo: {mov.codigo}</span>
                                                 )}
                                                 {mov?.referencia && <span>Referencia: {mov.referencia}</span>}
@@ -681,7 +774,7 @@ function SurgeryStockPanel({
                                                 <p className="mt-0.5 text-xs text-gray-400">{c.observacoes}</p>
                                             )}
                                         </div>
-                                        {mov?.consumivel_tipo?.categoria !== 'robotico_vidas' && (
+                                        {!isRobotico && (
                                         <button
                                             onClick={() => startEdit(c)}
                                             className="rounded p-0.5 text-gray-400 hover:text-blue-600"
@@ -961,6 +1054,7 @@ export default function BriefingShow({
                                                     {collapsedSurgeries[s.id] ? '▶' : '▼'}
                                                 </span>
                                             </button>
+                                            <SurgeryResultadoEditor surgery={s} />
                                             {!collapsedSurgeries[s.id] && (
                                                 <div>
                                                     <div className="mt-2 flex items-center gap-3">

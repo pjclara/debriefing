@@ -13,7 +13,7 @@ import type { BreadcrumbItem } from '@/types';
 interface ConsumivelTipo {
     id: number;
     nome: string;
-    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra';
+    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra' | 'robotico_reutilizavel';
 }
 
 interface StockMovimento {
@@ -22,6 +22,7 @@ interface StockMovimento {
     tipo_mov?: string;
     referencia?: string;
     codigo?: string;
+    ativo?: boolean;
     vidas_inicial?: number | string;
     vidas_atual?: number | string;
     unidades_inicial?: number | string;
@@ -53,6 +54,7 @@ export default function StockMovimentoForm({
         tipo_mov: movimento?.tipo_mov ?? 'entrada',
         referencia: movimento?.referencia ?? '',
         codigo: movimento?.codigo ?? '',
+        ativo: movimento?.ativo ?? true,
         vidas_inicial: movimento?.vidas_inicial ?? '',
         vidas_atual: movimento?.vidas_atual ?? movimento?.vidas_inicial ?? '',
         unidades_inicial: movimento?.unidades_inicial ?? '',
@@ -69,6 +71,8 @@ export default function StockMovimentoForm({
         (t) => t.id === Number(data.consumivel_tipo_id),
     );
     const isRoboticoVidas = tipoSelecionado?.categoria === 'robotico_vidas';
+    // Reutilizável sem vidas (ex.: lentes): identificado por código, sem vidas nem unidades
+    const isReutilizavel = tipoSelecionado?.categoria === 'robotico_reutilizavel';
 
     // Filtro de tipo de consumível
     const [tipoSearch, setTipoSearch] = useState(
@@ -107,7 +111,12 @@ export default function StockMovimentoForm({
             submitData.tipo_mov = 'entrada';
             submitData.data_saida = '';
             submitData.motivo = '';
-            if (isRoboticoVidas) {
+            if (isReutilizavel) {
+                submitData.vidas_inicial = '';
+                submitData.vidas_atual = '';
+                submitData.unidades_inicial = '';
+                submitData.unidades_atual = '';
+            } else if (isRoboticoVidas) {
                 submitData.vidas_atual = submitData.vidas_inicial;
                 submitData.unidades_inicial = '';
                 submitData.unidades_atual = '';
@@ -226,7 +235,7 @@ export default function StockMovimentoForm({
                             />
                         </FormRow>
 
-                        {isRoboticoVidas && (
+                        {(isRoboticoVidas || isReutilizavel) && (
                             <FormRow label="Código" error={errors.codigo}>
                                 <input
                                     type="text"
@@ -240,7 +249,26 @@ export default function StockMovimentoForm({
                             </FormRow>
                         )}
 
-                        {!isRoboticoVidas && tipoSelecionado && (
+                        {(isReutilizavel || isRoboticoVidas) && (
+                            <FormRow
+                                label="Estado"
+                                error={errors.ativo}
+                                hint="Só os instrumentos ativos ficam disponíveis para uso em cirurgias"
+                            >
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={data.ativo}
+                                        onChange={(e) =>
+                                            setData('ativo', e.target.checked)
+                                        }
+                                    />
+                                    Ativo
+                                </label>
+                            </FormRow>
+                        )}
+
+                        {!isRoboticoVidas && !isReutilizavel && tipoSelecionado && (
                             <FormRow
                                 label="Unidades Iniciais"
                                 error={errors.unidades_inicial}

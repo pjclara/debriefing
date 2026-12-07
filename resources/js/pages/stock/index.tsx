@@ -9,12 +9,12 @@ interface StockItem {
     stock_movimento_id: number | null;
     consumivel_tipo_id: number;
     consumivel_nome: string;
-    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra';
+    categoria: 'robotico_vidas' | 'robotico_descartavel' | 'extra' | 'robotico_reutilizavel';
     referencia?: string | null;
     codigo?: string | null;
     quantidade_disponivel: number;
     quantidade_inicial: number;
-    tipo: 'vidas' | 'unidade';
+    tipo: 'vidas' | 'unidade' | 'reutilizavel';
 }
 
 interface InconsistenciaItem {
@@ -43,6 +43,22 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 function VidasRow({ item }: { item: StockItem }) {
+    if (item.tipo === 'reutilizavel') {
+        return (
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-100 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white">{item.consumivel_nome}</p>
+                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        {item.codigo && <span className="mr-2 font-mono">{item.codigo}</span>}
+                        {item.referencia && <span>Ref: {item.referencia}</span>}
+                    </p>
+                </div>
+                <span className="text-sm font-semibold text-purple-600 dark:text-purple-400">
+                    Reutilizável (sem vidas)
+                </span>
+            </div>
+        );
+    }
     const pct = item.quantidade_inicial > 0 ? (item.quantidade_disponivel / item.quantidade_inicial) * 100 : 0;
     const low = pct <= 30;
     return (

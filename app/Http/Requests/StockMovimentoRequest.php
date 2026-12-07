@@ -18,6 +18,7 @@ class StockMovimentoRequest extends FormRequest
             'tipo_mov'        => ['required', 'in:entrada,saida,ajuste,encomenda,devolucao'],
             'referencia'      => ['nullable', 'string', 'max:100'],
             'codigo'          => ['nullable', 'string', 'max:100'],
+            'ativo'           => ['sometimes', 'boolean'],
             'vidas_inicial'    => ['nullable', 'integer', 'min:1'],
             'vidas_atual'      => ['nullable', 'integer', 'min:0'],
             'unidades_inicial' => ['nullable', 'integer', 'min:0'],

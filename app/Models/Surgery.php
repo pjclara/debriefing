@@ -14,6 +14,8 @@ class Surgery extends Model
         'processo',
         'procedimento',
         'destino',
+        'resultado',
+        'motivo_resultado',
 
         'prep_inicio',
         'prep_fim',

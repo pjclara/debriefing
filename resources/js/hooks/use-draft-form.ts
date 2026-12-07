@@ -60,6 +60,16 @@ export function useDraftForm<T extends object>(
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [storageKey, JSON.stringify(data)]);
 
+    // Grava já o rascunho, sem esperar pelo debounce (ex.: ao avançar de passo).
+    function flushDraft() {
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(data));
+            setLastSavedAt(new Date());
+        } catch {
+            // localStorage indisponível — falha silenciosamente.
+        }
+    }
+
     function clearDraft() {
         try {
             localStorage.removeItem(storageKey);
@@ -68,5 +78,5 @@ export function useDraftForm<T extends object>(
         }
     }
 
-    return { lastSavedAt, clearDraft };
+    return { lastSavedAt, clearDraft, flushDraft };
 }

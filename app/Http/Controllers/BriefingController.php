@@ -71,7 +71,8 @@ class BriefingController extends Controller
             'debriefing',
         ]);
 
-        $stockItems = Stock::orderBy('consumivel_nome')
+        $stockItems = Stock::whereIn('consumivel_tipo_id', ConsumivelTipo::where('ativo', true)->select('id'))
+            ->orderBy('consumivel_nome')
             ->orderBy('codigo')
             ->get();
 

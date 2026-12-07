@@ -18,7 +18,8 @@ class StockController extends Controller
             ->orderBy('codigo')
             ->get();
 
-        $vidas    = $items->where('tipo', 'vidas')->values();
+        // Reutilizáveis sem vidas (ex.: lentes) aparecem junto dos instrumentos robóticos
+        $vidas    = $items->whereIn('tipo', ['vidas', 'reutilizavel'])->values();
         $unidades = $items->where('tipo', 'unidade')->values();
 
         return Inertia::render('stock/index', [
